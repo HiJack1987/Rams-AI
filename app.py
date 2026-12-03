@@ -20,41 +20,84 @@ import hashlib
 import smtplib
 from email.mime.text import MIMEText
 from PIL import Image as PILImage
-import psycopg2
-from psycopg2.extras import RealDictCursor
+from supabase import create_client
 
-def get_db_connection():
-    return psycopg2.connect(
-        st.secrets["SUPABASE_DB_URL"] + "?sslmode=require"
-    )
+def get_supabase():
+    return create_client(st.secrets["SUPABASE_URL"], st.secrets["SUPABASE_KEY"])
 
 def init_db():
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id SERIAL PRIMARY KEY,
-            username TEXT UNIQUE,
-            password_hash TEXT,
-            company_name TEXT,
-            created_at TEXT,
-            is_paid INTEGER DEFAULT 0,
-            credits INTEGER DEFAULT 0
-        )
-    """)
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS documents (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER,
-            job_title TEXT,
-            content TEXT,
-            job_data TEXT,
-            created_at TEXT,
-            FOREIGN KEY (user_id) REFERENCES users(id)
-        )
-    """)
-    conn.commit()
-    conn.close()
+    # Tables should be created in Supabase dashboard if they don't exist
+    pass
+
+def create_user(username, password, company_name=""):
+    supabase = get_supabase()
+    try:
+        supabase.table("users").insert({
+            "username": username,
+            "password_hash": hash_password(password),
+            "company_name": company_name,
+            "created_at": datetime.now().isoformat(),
+            "is_paid": 0,
+            "credits": 0
+        }).execute()
+        return True
+    except Exception:
+        return False
+
+def get_user_credits(user_id):
+    supabase = get_supabase()
+    result = supabase.table("users").select("credits").eq("id", user_id).execute()
+    return result.data[0]["credits"] if result.data else 0
+
+def add_credits(user_id, amount):
+    supabase = get_supabase()
+    current = get_user_credits(user_id)
+    supabase.table("users").update({"credits": current + amount}).eq("id", user_id).execute()
+
+def use_credit(user_id):
+    supabase = get_supabase()
+    current = get_user_credits(user_id)
+    if current > 0:
+        supabase.table("users").update({"credits": current - 1}).eq("id", user_id).execute()
+        return True
+    return False
+
+def reset_password(username, new_password):
+    supabase = get_supabase()
+    result = supabase.table("users").update({
+        "password_hash": hash_password(new_password)
+    }).eq("username", username).execute()
+    return len(result.data) > 0
+
+def verify_user(username, password):
+    supabase = get_supabase()
+    result = supabase.table("users").select("id, company_name").eq("username", username).eq("password_hash", hash_password(password)).execute()
+    if result.data:
+        return (result.data[0]["id"], result.data[0]["company_name"])
+    return None
+
+def save_document(user_id, job_title, content, job_data):
+    supabase = get_supabase()
+    supabase.table("documents").insert({
+        "user_id": user_id,
+        "job_title": job_title,
+        "content": content,
+        "job_data": str(job_data),
+        "created_at": datetime.now().isoformat()
+    }).execute()
+
+def get_user_documents(user_id):
+    supabase = get_supabase()
+    result = supabase.table("documents").select("id, job_title, created_at").eq("user_id", user_id).order("created_at", desc=True).execute()
+    return [(d["id"], d["job_title"], d["created_at"]) for d in result.data]
+
+def get_document(doc_id, user_id):
+    supabase = get_supabase()
+    result = supabase.table("documents").select("job_title, content, job_data").eq("id", doc_id).eq("user_id", user_id).execute()
+    if result.data:
+        d = result.data[0]
+        return (d["job_title"], d["content"], d["job_data"])
+    return None
 
 def send_admin_email(subject, body):
     """Send a simple email notification to the admin using Streamlit secrets."""
@@ -81,97 +124,6 @@ def send_admin_email(subject, body):
 
 def hash_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
-
-def create_user(username, password, company_name=""):
-    conn = get_db_connection()
-    c = conn.cursor()
-    try:
-        c.execute(
-            "INSERT INTO users (username, password_hash, company_name, created_at, is_paid, credits) VALUES (%s, %s, %s, %s, 0, 0)",
-            (username, hash_password(password), company_name, datetime.now().isoformat())
-        )
-        conn.commit()
-        return True
-    except psycopg2.IntegrityError:
-        conn.rollback()
-        return False
-    finally:
-        conn.close()
-
-def get_user_credits(user_id):
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute("SELECT credits FROM users WHERE id = %s", (user_id,))
-    result = c.fetchone()
-    conn.close()
-    return result[0] if result else 0
-
-def add_credits(user_id, amount):
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute("UPDATE users SET credits = credits + %s WHERE id = %s", (amount, user_id))
-    conn.commit()
-    conn.close()
-
-def use_credit(user_id):
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute("UPDATE users SET credits = credits - 1 WHERE id = %s AND credits > 0", (user_id,))
-    success = c.rowcount > 0
-    conn.commit()
-    conn.close()
-    return success
-
-def reset_password(username, new_password):
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute("UPDATE users SET password_hash = %s WHERE username = %s",
-              (hash_password(new_password), username))
-    success = c.rowcount > 0
-    conn.commit()
-    conn.close()
-    return success
-
-def verify_user(username, password):
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute("SELECT id, company_name FROM users WHERE username = %s AND password_hash = %s",
-              (username, hash_password(password)))
-    result = c.fetchone()
-    conn.close()
-    return result
-
-def save_document(user_id, job_title, content, job_data):
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute(
-        "INSERT INTO documents (user_id, job_title, content, job_data, created_at) VALUES (%s, %s, %s, %s, %s)",
-        (user_id, job_title, content, str(job_data), datetime.now().isoformat())
-    )
-    conn.commit()
-    conn.close()
-
-def get_user_documents(user_id):
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute(
-        "SELECT id, job_title, created_at FROM documents WHERE user_id = %s ORDER BY created_at DESC",
-        (user_id,)
-    )
-    docs = c.fetchall()
-    conn.close()
-    return docs
-
-def get_document(doc_id, user_id):
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute(
-        "SELECT job_title, content, job_data FROM documents WHERE id = %s AND user_id = %s",
-        (doc_id, user_id)
-    )
-    doc = c.fetchone()
-    conn.close()
-    return doc
 
 init_db()
 
