@@ -904,4 +904,9 @@ All residual risks are Medium or Low after application of the listed controls. N
                     label="⬇️ Click to download PDF",
                     data=pdf_bytes,
                     file_name=f"RAMS_{job_data.get('job_title', 'document')[:40].replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}.pdf",
-                    mime="
+                    mime="application/pdf"
+                )
+
+
+if __name__ == "__main__":
+    main()
