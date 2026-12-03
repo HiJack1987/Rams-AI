@@ -660,13 +660,13 @@ def main():
         st.warning("You have no credits left.")
         st.markdown("""
         ### Buy credits
-        **£5 per RAMS document**
+        **£5 per RAMS** · **Buy 3, get 1 free**
 
         1. Click below to pay with Stripe  
-        2. After payment, email the receipt + your username to **your-email@example.com**  
-        3. We’ll add 1 credit to your account
+        2. After payment, email the receipt + your username to **jfawce87@gmail.com**  
+        3. We’ll add the credits to your account
         """)
-        st.link_button("Buy 1 credit — £5", "https://buy.stripe.com/eVq6oJ2RQej24Uw6XHbQY00", type="primary")
+        st.link_button("Buy 3 credits + 1 free — £15", "https://buy.stripe.com/eVq6oJ2RQej24Uw6XHbQY00", type="primary")
         st.caption("Each credit lets you generate one full RAMS document.")
         if st.button("Logout"):
             for key in list(st.session_state.keys()):
