@@ -137,6 +137,8 @@ def reset_password(username, new_password):
     conn.commit()
     conn.close()
     return success
+
+def verify_user(username, password):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT id, company_name FROM users WHERE username = ? AND password_hash = ?",
