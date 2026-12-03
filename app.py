@@ -15,10 +15,31 @@ from reportlab.platypus.flowables import Flowable
 from datetime import datetime
 import io
 import re
-import sqlite3
-import hashlib
-import os
-from PIL import Image as PILImage
+import smtplib
+from email.mime.text import MIMEText
+
+def send_admin_email(subject, body):
+    """Send a simple email notification to the admin using Streamlit secrets."""
+    try:
+        smtp_server = "smtp.gmail.com"
+        smtp_port = 587
+        sender_email = st.secrets["GMAIL_USER"]
+        sender_password = st.secrets["GMAIL_APP_PASSWORD"]
+        admin_email = st.secrets["GMAIL_USER"]
+
+        msg = MIMEText(body)
+        msg["Subject"] = subject
+        msg["From"] = sender_email
+        msg["To"] = admin_email
+
+        with smtplib.SMTP(smtp_server, smtp_port) as server:
+            server.starttls()
+            server.login(sender_email, sender_password)
+            server.send_message(msg)
+        return True
+    except Exception as e:
+        print(f"Email failed: {e}")
+        return False
 
 # Ensure data directory exists
 os.makedirs("data", exist_ok=True)
@@ -622,6 +643,10 @@ def main():
                 company = st.text_input("Company name (optional)")
                 if st.form_submit_button("Create Account"):
                     if create_user(new_username, new_password, company):
+                        send_admin_email(
+                            "New RAMS AI Account",
+                            f"New account created:\nUsername: {new_username}\nCompany: {company or 'N/A'}"
+                        )
                         st.success("Account created. Please log in.")
                     else:
                         st.error("Username already exists")
@@ -640,7 +665,7 @@ def main():
         2. After payment, email the receipt + your username to **your-email@example.com**  
         3. We’ll add 1 credit to your account
         """)
-        st.link_button("Buy 1 credit – £5", "https://buy.stripe.com/test_dRm9AV50H2HF1Bxb3e1B600", type="primary")
+        st.link_button("Buy 1 credit — £5", "https://buy.stripe.com/test_REPLACE_WITH_YOUR_PAYMENT_LINK", type="primary")
         st.caption("Each credit lets you generate one full RAMS document.")
         if st.button("Logout"):
             for key in list(st.session_state.keys()):
