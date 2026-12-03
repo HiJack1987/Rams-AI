@@ -1,19 +1,24 @@
-const CACHE_NAME = 'rams-ai-v1';
-const urlsToCache = [
-  '/',
-  '/static/manifest.json'
-];
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(urlsToCache))
-  );
-});
-
-self.addEventListener('fetch', event => {
-  event.respondWith(
-    caches.match(event.request)
-      .then(response => response || fetch(event.request))
-  );
-});
+{
+  "name": "RAMS AI",
+  "short_name": "RAMS AI",
+  "description": "Professional Method Statements and Risk Assessments for UK contractors",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1e3a5f",
+  "theme_color": "#1e3a5f",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://rams-ai-huuckd6juhwug5lab3js4x.streamlit.app/app/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://rams-ai-huuckd6juhwug5lab3js4x.streamlit.app/app/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
