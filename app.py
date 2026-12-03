@@ -909,4 +909,27 @@ All residual risks are Medium or Low after application of the listed controls. N
                         use_credit(st.session_state["user_id"])
                         save_document(st.session_state["user_id"], job_title, result, job_data)
                     st.success("✅ RAMS generated. 1 credit used.")
-    
+                except Exception as e:
+                    st.error(f"Generation failed: {str(e)}")
+
+    # Output editor + download
+    if "rams_content" in st.session_state:
+        st.markdown("---")
+        st.subheader("Generated Document (editable)")
+        edited = st.text_area("Review and edit the document before downloading", value=st.session_state["rams_content"], height=500, label_visibility="collapsed")
+        st.session_state["rams_content"] = edited
+
+        job_data = st.session_state.get("job_data", {})
+        if st.button("📄 Download Professional PDF", type="primary"):
+            with st.spinner("Creating PDF..."):
+                pdf_bytes = create_pdf(edited, job_data, logo_bytes)
+                st.download_button(
+                    label="⬇️ Click to download PDF",
+                    data=pdf_bytes,
+                    file_name=f"RAMS_{job_data.get('job_title', 'document')[:40].replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}.pdf",
+                    mime="application/pdf"
+                )
+
+
+if __name__ == "__main__":
+    main()
