@@ -694,8 +694,17 @@ def main():
         else:
             st.caption("No documents yet.")
 
-        # Admin section
-        if st.session_state.get("company_name") == "ADMIN" or st.session_state.get("username") == "admin":
+        # Admin section — check username from database
+        current_user = None
+        try:
+            supabase = get_supabase()
+            res = supabase.table("users").select("username").eq("id", st.session_state["user_id"]).execute()
+            if res.data:
+                current_user = res.data[0]["username"]
+        except Exception:
+            pass
+
+        if current_user == "admin":
             st.markdown("---")
             st.header("Admin")
             if st.button("View Analytics"):
