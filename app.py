@@ -94,7 +94,7 @@ def create_user(username, password, company_name=""):
     c = conn.cursor()
     try:
         c.execute(
-            "INSERT INTO users (username, password_hash, company_name, created_at, is_paid, credits) VALUES (?, ?, ?, ?, 0, 1)",
+            "INSERT INTO users (username, password_hash, company_name, created_at, is_paid, credits) VALUES (?, ?, ?, ?, 0, 0)",
             (username, hash_password(password), company_name, datetime.now().isoformat())
         )
         conn.commit()
