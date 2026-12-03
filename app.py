@@ -95,7 +95,20 @@ def get_user_documents(user_id):
     result = supabase.table("Documents").select("id, job_title, created_at").eq("user_id", user_id).order("created_at", desc=True).execute()
     return [(d["id"], d["job_title"], d["created_at"]) for d in result.data]
 
-def get_document(doc_id, user_id):
+def get_all_users():
+    supabase = get_supabase()
+    result = supabase.table("users").select("id, username, company_name, credits, created_at").order("created_at", desc=True).execute()
+    return result.data
+
+def get_analytics():
+    supabase = get_supabase()
+    users = supabase.table("users").select("id, credits", count="exact").execute()
+    docs = supabase.table("Documents").select("id", count="exact").execute()
+    return {
+        "total_users": users.count or 0,
+        "total_documents": docs.count or 0,
+        "total_credits": sum(u.get("credits", 0) for u in users.data) if users.data else 0
+    }
     supabase = get_supabase()
     result = supabase.table("Documents").select("job_title, content, job_data").eq("id", doc_id).eq("user_id", user_id).execute()
     if result.data:
@@ -596,6 +609,7 @@ def main():
                     if user:
                         st.session_state["user_id"] = user[0]
                         st.session_state["company_name"] = user[1] or ""
+                        st.session_state["username"] = username
                         st.rerun()
                     else:
                         st.error("Invalid username or password")
@@ -676,6 +690,29 @@ def main():
                         st.rerun()
         else:
             st.caption("No documents yet.")
+
+        # Admin section
+        if st.session_state.get("company_name") == "ADMIN" or st.session_state.get("username") == "admin":
+            st.markdown("---")
+            st.header("Admin")
+            if st.button("View Analytics"):
+                stats = get_analytics()
+                st.write(f"**Total users:** {stats['total_users']}")
+                st.write(f"**Total documents:** {stats['total_documents']}")
+                st.write(f"**Total credits in system:** {stats['total_credits']}")
+
+            st.subheader("Add Credits")
+            with st.form("add_credits_form"):
+                target_user = st.text_input("Username")
+                amount = st.number_input("Credits to add", min_value=1, value=1)
+                if st.form_submit_button("Add Credits"):
+                    users = get_all_users()
+                    user = next((u for u in users if u["username"] == target_user), None)
+                    if user:
+                        add_credits(user["id"], amount)
+                        st.success(f"Added {amount} credits to {target_user}")
+                    else:
+                        st.error("User not found")
 
         st.markdown("---")
         st.header("Settings")
