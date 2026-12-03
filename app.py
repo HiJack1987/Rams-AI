@@ -33,9 +33,20 @@ def init_db():
             username TEXT UNIQUE,
             password_hash TEXT,
             company_name TEXT,
-            created_at TEXT
+            created_at TEXT,
+            is_paid INTEGER DEFAULT 0,
+            credits INTEGER DEFAULT 0
         )
     """)
+    # Add columns if they don't exist
+    try:
+        c.execute("ALTER TABLE users ADD COLUMN is_paid INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
+    try:
+        c.execute("ALTER TABLE users ADD COLUMN credits INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     c.execute("""
         CREATE TABLE IF NOT EXISTS documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,7 +69,7 @@ def create_user(username, password, company_name=""):
     c = conn.cursor()
     try:
         c.execute(
-            "INSERT INTO users (username, password_hash, company_name, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT INTO users (username, password_hash, company_name, created_at, is_paid, credits) VALUES (?, ?, ?, ?, 0, 1)",
             (username, hash_password(password), company_name, datetime.now().isoformat())
         )
         conn.commit()
@@ -67,6 +78,30 @@ def create_user(username, password, company_name=""):
         return False
     finally:
         conn.close()
+
+def get_user_credits(user_id):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT credits FROM users WHERE id = ?", (user_id,))
+    result = c.fetchone()
+    conn.close()
+    return result[0] if result else 0
+
+def add_credits(user_id, amount):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("UPDATE users SET credits = credits + ? WHERE id = ?", (amount, user_id))
+    conn.commit()
+    conn.close()
+
+def use_credit(user_id):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("UPDATE users SET credits = credits - 1 WHERE id = ? AND credits > 0", (user_id,))
+    success = c.rowcount > 0
+    conn.commit()
+    conn.close()
+    return success
 
 def verify_user(username, password):
     conn = sqlite3.connect(DB_PATH)
@@ -592,9 +627,29 @@ def main():
                         st.error("Username already exists")
         return
 
-    # Logged in
+    # Logged in — check credits
+    credits = get_user_credits(st.session_state["user_id"])
+    if credits <= 0:
+        st.markdown('<p class="main-header">🛡️ RAMS AI</p>', unsafe_allow_html=True)
+        st.warning("You have no credits left.")
+        st.markdown("""
+        ### Buy credits
+        **£5 per RAMS document**
+
+        1. Click below to pay with Stripe  
+        2. After payment, email the receipt + your username to **your-email@example.com**  
+        3. We’ll add 1 credit to your account
+        """)
+        st.link_button("Buy 1 credit – £5", "https://buy.stripe.com/test_dRm9AV50H2HF1Bxb3e1B600", type="primary")
+        st.caption("Each credit lets you generate one full RAMS document.")
+        if st.button("Logout"):
+            for key in list(st.session_state.keys()):
+                del st.session_state[key]
+            st.rerun()
+        return
+
     st.markdown('<p class="main-header">🛡️ RAMS AI</p>', unsafe_allow_html=True)
-    st.markdown('<p class="sub-header">Professional Method Statements & Risk Assessments for UK Contractors — powered by AI</p>', unsafe_allow_html=True)
+    st.markdown(f'<p class="sub-header">Credits remaining: **{credits}**</p>', unsafe_allow_html=True)
 
     with st.sidebar:
         st.header("Account")
@@ -797,10 +852,11 @@ All residual risks are Medium or Low after application of the listed controls. N
                     result = generate_rams(client, job_data, model)
                     st.session_state["rams_content"] = result
                     st.session_state["job_data"] = job_data
-                    # Auto-save to history
+                    # Use one credit
                     if "user_id" in st.session_state:
+                        use_credit(st.session_state["user_id"])
                         save_document(st.session_state["user_id"], job_title, result, job_data)
-                    st.success("✅ RAMS generated and saved to your history.")
+                    st.success("✅ RAMS generated. 1 credit used.")
                 except Exception as e:
                     st.error(f"Generation failed: {str(e)}")
 
