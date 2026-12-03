@@ -24,7 +24,9 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 def get_db_connection():
-    return psycopg2.connect(st.secrets["SUPABASE_DB_URL"])
+    return psycopg2.connect(
+        st.secrets["SUPABASE_DB_URL"] + "?sslmode=require"
+    )
 
 def init_db():
     conn = get_db_connection()
