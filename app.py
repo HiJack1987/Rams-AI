@@ -15,8 +15,12 @@ from reportlab.platypus.flowables import Flowable
 from datetime import datetime
 import io
 import re
+import os
+import sqlite3
+import hashlib
 import smtplib
 from email.mime.text import MIMEText
+from PIL import Image as PILImage
 
 def send_admin_email(subject, body):
     """Send a simple email notification to the admin using Streamlit secrets."""
@@ -900,9 +904,4 @@ All residual risks are Medium or Low after application of the listed controls. N
                     label="⬇️ Click to download PDF",
                     data=pdf_bytes,
                     file_name=f"RAMS_{job_data.get('job_title', 'document')[:40].replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}.pdf",
-                    mime="application/pdf"
-                )
-
-
-if __name__ == "__main__":
-    main()
+                    mime="
