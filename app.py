@@ -128,7 +128,15 @@ def use_credit(user_id):
     conn.close()
     return success
 
-def verify_user(username, password):
+def reset_password(username, new_password):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("UPDATE users SET password_hash = ? WHERE username = ?",
+              (hash_password(new_password), username))
+    success = c.rowcount > 0
+    conn.commit()
+    conn.close()
+    return success
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT id, company_name FROM users WHERE username = ? AND password_hash = ?",
@@ -625,7 +633,7 @@ def main():
         st.markdown('<p class="main-header">🛡️ RAMS AI</p>', unsafe_allow_html=True)
         st.markdown('<p class="sub-header">Login or create an account</p>', unsafe_allow_html=True)
 
-        tab1, tab2 = st.tabs(["Login", "Create Account"])
+        tab1, tab2, tab3 = st.tabs(["Login", "Create Account", "Forgot Password"])
 
         with tab1:
             with st.form("login_form"):
@@ -654,6 +662,21 @@ def main():
                         st.success("Account created. Please log in.")
                     else:
                         st.error("Username already exists")
+
+        with tab3:
+            with st.form("reset_form"):
+                reset_username = st.text_input("Username")
+                new_pass = st.text_input("New password", type="password")
+                confirm_pass = st.text_input("Confirm new password", type="password")
+                if st.form_submit_button("Reset Password"):
+                    if new_pass != confirm_pass:
+                        st.error("Passwords do not match")
+                    elif len(new_pass) < 6:
+                        st.error("Password must be at least 6 characters")
+                    elif reset_password(reset_username, new_pass):
+                        st.success("Password updated. You can now log in.")
+                    else:
+                        st.error("Username not found")
         return
 
     # Logged in — check credits
@@ -669,7 +692,7 @@ def main():
         2. After payment, email the receipt + your username to **your-email@example.com**  
         3. We’ll add 1 credit to your account
         """)
-        st.link_button("Buy 1 credit — £5", "https://buy.stripe.com/test_REPLACE_WITH_YOUR_PAYMENT_LINK", type="primary")
+        st.link_button("Buy 1 credit — £5", "https://buy.stripe.com/eVq6oJ2RQej24Uw6XHbQY00", type="primary")
         st.caption("Each credit lets you generate one full RAMS document.")
         if st.button("Logout"):
             for key in list(st.session_state.keys()):
@@ -886,27 +909,4 @@ All residual risks are Medium or Low after application of the listed controls. N
                         use_credit(st.session_state["user_id"])
                         save_document(st.session_state["user_id"], job_title, result, job_data)
                     st.success("✅ RAMS generated. 1 credit used.")
-                except Exception as e:
-                    st.error(f"Generation failed: {str(e)}")
-
-    # Output editor + download
-    if "rams_content" in st.session_state:
-        st.markdown("---")
-        st.subheader("Generated Document (editable)")
-        edited = st.text_area("Review and edit the document before downloading", value=st.session_state["rams_content"], height=500, label_visibility="collapsed")
-        st.session_state["rams_content"] = edited
-
-        job_data = st.session_state.get("job_data", {})
-        if st.button("📄 Download Professional PDF", type="primary"):
-            with st.spinner("Creating PDF..."):
-                pdf_bytes = create_pdf(edited, job_data, logo_bytes)
-                st.download_button(
-                    label="⬇️ Click to download PDF",
-                    data=pdf_bytes,
-                    file_name=f"RAMS_{job_data.get('job_title', 'document')[:40].replace(' ', '_')}_{datetime.now().strftime('%Y%m%d')}.pdf",
-                    mime="application/pdf"
-                )
-
-
-if __name__ == "__main__":
-    main()
+    
