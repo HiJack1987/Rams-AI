@@ -82,7 +82,7 @@ def verify_user(username, password):
 
 def save_document(user_id, job_title, content, job_data):
     supabase = get_supabase()
-    supabase.table("documents").insert({
+    supabase.table("Documents").insert({
         "user_id": user_id,
         "job_title": job_title,
         "content": content,
@@ -92,12 +92,12 @@ def save_document(user_id, job_title, content, job_data):
 
 def get_user_documents(user_id):
     supabase = get_supabase()
-    result = supabase.table("documents").select("id, job_title, created_at").eq("user_id", user_id).order("created_at", desc=True).execute()
+    result = supabase.table("Documents").select("id, job_title, created_at").eq("user_id", user_id).order("created_at", desc=True).execute()
     return [(d["id"], d["job_title"], d["created_at"]) for d in result.data]
 
 def get_document(doc_id, user_id):
     supabase = get_supabase()
-    result = supabase.table("documents").select("job_title, content, job_data").eq("id", doc_id).eq("user_id", user_id).execute()
+    result = supabase.table("Documents").select("job_title, content, job_data").eq("id", doc_id).eq("user_id", user_id).execute()
     if result.data:
         d = result.data[0]
         return (d["job_title"], d["content"], d["job_data"])
