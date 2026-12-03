@@ -70,11 +70,15 @@ def reset_password(username, new_password):
     return len(result.data) > 0
 
 def verify_user(username, password):
-    supabase = get_supabase()
-    result = supabase.table("users").select("id, company_name").eq("username", username).eq("password_hash", hash_password(password)).execute()
-    if result.data:
-        return (result.data[0]["id"], result.data[0]["company_name"])
-    return None
+    try:
+        supabase = get_supabase()
+        result = supabase.table("users").select("id, company_name").eq("username", username).eq("password_hash", hash_password(password)).execute()
+        if result.data:
+            return (result.data[0]["id"], result.data[0]["company_name"])
+        return None
+    except Exception as e:
+        st.error(f"Database error: {str(e)}")
+        return None
 
 def save_document(user_id, job_title, content, job_data):
     supabase = get_supabase()
