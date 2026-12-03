@@ -16,11 +16,43 @@ from datetime import datetime
 import io
 import re
 import os
-import sqlite3
 import hashlib
 import smtplib
 from email.mime.text import MIMEText
 from PIL import Image as PILImage
+import psycopg2
+from psycopg2.extras import RealDictCursor
+
+def get_db_connection():
+    return psycopg2.connect(st.secrets["SUPABASE_DB_URL"])
+
+def init_db():
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            username TEXT UNIQUE,
+            password_hash TEXT,
+            company_name TEXT,
+            created_at TEXT,
+            is_paid INTEGER DEFAULT 0,
+            credits INTEGER DEFAULT 0
+        )
+    """)
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS documents (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER,
+            job_title TEXT,
+            content TEXT,
+            job_data TEXT,
+            created_at TEXT,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+    """)
+    conn.commit()
+    conn.close()
 
 def send_admin_email(subject, body):
     """Send a simple email notification to the admin using Streamlit secrets."""
@@ -45,93 +77,53 @@ def send_admin_email(subject, body):
         print(f"Email failed: {e}")
         return False
 
-# Ensure data directory exists
-os.makedirs("data", exist_ok=True)
-DB_PATH = "data/rams_ai.db"
-
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE,
-            password_hash TEXT,
-            company_name TEXT,
-            created_at TEXT,
-            is_paid INTEGER DEFAULT 0,
-            credits INTEGER DEFAULT 0
-        )
-    """)
-    # Add columns if they don't exist
-    try:
-        c.execute("ALTER TABLE users ADD COLUMN is_paid INTEGER DEFAULT 0")
-    except sqlite3.OperationalError:
-        pass
-    try:
-        c.execute("ALTER TABLE users ADD COLUMN credits INTEGER DEFAULT 0")
-    except sqlite3.OperationalError:
-        pass
-    c.execute("""
-        CREATE TABLE IF NOT EXISTS documents (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
-            job_title TEXT,
-            content TEXT,
-            job_data TEXT,
-            created_at TEXT,
-            FOREIGN KEY (user_id) REFERENCES users(id)
-        )
-    """)
-    conn.commit()
-    conn.close()
-
 def hash_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
 def create_user(username, password, company_name=""):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
     try:
         c.execute(
-            "INSERT INTO users (username, password_hash, company_name, created_at, is_paid, credits) VALUES (?, ?, ?, ?, 0, 0)",
+            "INSERT INTO users (username, password_hash, company_name, created_at, is_paid, credits) VALUES (%s, %s, %s, %s, 0, 0)",
             (username, hash_password(password), company_name, datetime.now().isoformat())
         )
         conn.commit()
         return True
-    except sqlite3.IntegrityError:
+    except psycopg2.IntegrityError:
+        conn.rollback()
         return False
     finally:
         conn.close()
 
 def get_user_credits(user_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
-    c.execute("SELECT credits FROM users WHERE id = ?", (user_id,))
+    c.execute("SELECT credits FROM users WHERE id = %s", (user_id,))
     result = c.fetchone()
     conn.close()
     return result[0] if result else 0
 
 def add_credits(user_id, amount):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
-    c.execute("UPDATE users SET credits = credits + ? WHERE id = ?", (amount, user_id))
+    c.execute("UPDATE users SET credits = credits + %s WHERE id = %s", (amount, user_id))
     conn.commit()
     conn.close()
 
 def use_credit(user_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
-    c.execute("UPDATE users SET credits = credits - 1 WHERE id = ? AND credits > 0", (user_id,))
+    c.execute("UPDATE users SET credits = credits - 1 WHERE id = %s AND credits > 0", (user_id,))
     success = c.rowcount > 0
     conn.commit()
     conn.close()
     return success
 
 def reset_password(username, new_password):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
-    c.execute("UPDATE users SET password_hash = ? WHERE username = ?",
+    c.execute("UPDATE users SET password_hash = %s WHERE username = %s",
               (hash_password(new_password), username))
     success = c.rowcount > 0
     conn.commit()
@@ -139,29 +131,29 @@ def reset_password(username, new_password):
     return success
 
 def verify_user(username, password):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
-    c.execute("SELECT id, company_name FROM users WHERE username = ? AND password_hash = ?",
+    c.execute("SELECT id, company_name FROM users WHERE username = %s AND password_hash = %s",
               (username, hash_password(password)))
     result = c.fetchone()
     conn.close()
     return result
 
 def save_document(user_id, job_title, content, job_data):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
     c.execute(
-        "INSERT INTO documents (user_id, job_title, content, job_data, created_at) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO documents (user_id, job_title, content, job_data, created_at) VALUES (%s, %s, %s, %s, %s)",
         (user_id, job_title, content, str(job_data), datetime.now().isoformat())
     )
     conn.commit()
     conn.close()
 
 def get_user_documents(user_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
     c.execute(
-        "SELECT id, job_title, created_at FROM documents WHERE user_id = ? ORDER BY created_at DESC",
+        "SELECT id, job_title, created_at FROM documents WHERE user_id = %s ORDER BY created_at DESC",
         (user_id,)
     )
     docs = c.fetchall()
@@ -169,10 +161,10 @@ def get_user_documents(user_id):
     return docs
 
 def get_document(doc_id, user_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
     c.execute(
-        "SELECT job_title, content, job_data FROM documents WHERE id = ? AND user_id = ?",
+        "SELECT job_title, content, job_data FROM documents WHERE id = %s AND user_id = %s",
         (doc_id, user_id)
     )
     doc = c.fetchone()
