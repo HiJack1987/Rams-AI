@@ -740,7 +740,10 @@ def main():
         st.markdown("---")
         st.header("Settings")
 
-        api_key = st.text_input("OpenAI API Key", type="password", help="Required for live generation. Never stored.")
+        # Always use the server key — users cannot change it
+        api_key = st.secrets.get("OPENAI_API_KEY", "")
+        if not api_key:
+            st.sidebar.warning("Server API key not configured.")
         model = st.selectbox("Model", ["gpt-4o", "gpt-4o-mini"], index=0, help="gpt-4o for best quality, mini for lower cost")
 
         st.markdown("---")
@@ -893,7 +896,7 @@ All residual risks are Medium or Low after application of the listed controls. N
     if generate_clicked:
         if not job_title or not site_address or not job_description:
             st.error("Please fill in at least Job Title, Site Address, and Detailed Description of Works.")
-        elif not api_key:
+        elif not api_key and not st.secrets.get("OPENAI_API_KEY"):
             st.warning("Please enter your OpenAI API key in the sidebar to generate live documents. Or click **Load Demo Example**.")
         else:
             with st.spinner("Generating professional RAMS document... This usually takes 15–40 seconds."):
