@@ -773,25 +773,27 @@ def main():
 
     # Main form
     st.subheader("Job Details")
-    col1, col2 = st.columns(2)
+    with st.form("job_form"):
+        col1, col2 = st.columns(2)
+        with col1:
+            job_title = st.text_input("Job Title / Short Description*", placeholder="e.g. Installation of new mezzanine floor and associated steelwork")
+            site_address = st.text_input("Site Address*", placeholder="e.g. Unit 4, Riverside Industrial Estate, Manchester M17 1XX")
+            client = st.text_input("Client / Principal Contractor", placeholder="e.g. ABC Developments Ltd")
+            start_date = st.date_input("Proposed Start Date")
+        with col2:
+            duration = st.text_input("Expected Duration", placeholder="e.g. 3 weeks / 12 working days")
+            num_operatives = st.text_input("Number of Operatives", placeholder="e.g. 4–6")
+            plant_equipment = st.text_area("Key Plant & Equipment", placeholder="e.g. Scissor lift, 3t telehandler, angle grinders", height=80)
 
-    with col1:
-        job_title = st.text_input("Job Title / Short Description*", placeholder="e.g. Installation of new mezzanine floor and associated steelwork", key="job_title_input")
-        site_address = st.text_input("Site Address*", placeholder="e.g. Unit 4, Riverside Industrial Estate, Manchester M17 1XX", key="site_address_input")
-        client = st.text_input("Client / Principal Contractor", placeholder="e.g. ABC Developments Ltd", key="client_input")
-        start_date = st.date_input("Proposed Start Date", key="start_date_input")
+        job_description = st.text_area(
+            "Detailed Description of Works*",
+            placeholder="Describe the full scope: what will be done, key stages, any work at height, hot works, lifting operations, confined spaces, interaction with other trades, etc.",
+            height=140
+        )
+        specific_hazards = st.text_area("Known Specific Hazards or Site Constraints", placeholder="e.g. Live environment, occupied building, asbestos register, night working...", height=70)
+        additional_requirements = st.text_area("Additional Client / Principal Contractor Requirements", placeholder="e.g. Must use their permit system, specific induction required...", height=60)
 
-    with col2:
-        duration = st.text_input("Expected Duration", placeholder="e.g. 3 weeks / 12 working days", key="duration_input")
-        num_operatives = st.text_input("Number of Operatives", placeholder="e.g. 4–6", key="operatives_input")
-        plant_equipment = st.text_area("Key Plant & Equipment", placeholder="e.g. Scissor lift, 3t telehandler, angle grinders", height=80, key="plant_input")
-
-    job_description = st.text_area(
-        "Detailed Description of Works*",
-        placeholder="Describe the full scope: what will be done, key stages, any work at height, hot works, lifting operations, confined spaces, interaction with other trades, etc.",
-        height=140,
-        key="job_desc_input"
-    )
+        generate_clicked = st.form_submit_button("⚡ Generate RAMS", type="primary")
     specific_hazards = st.text_area("Known Specific Hazards or Site Constraints", placeholder="e.g. Live environment, occupied building, asbestos register, night working...", height=70)
     additional_requirements = st.text_area("Additional Client / Principal Contractor Requirements", placeholder="e.g. Must use their permit system, specific induction required...", height=60)
 
@@ -895,10 +897,7 @@ All residual risks are Medium or Low after application of the listed controls. N
         st.success("✅ Demo example loaded and saved to history.")
 
     if generate_clicked:
-        job_title = st.session_state.get("job_title_input", "").strip()
-        site_address = st.session_state.get("site_address_input", "").strip()
-        job_description = st.session_state.get("job_desc_input", "").strip()
-        if not job_title or not site_address or not job_description:
+        if not job_title.strip() or not site_address.strip() or not job_description.strip():
             st.error("Please fill in at least Job Title, Site Address, and Detailed Description of Works.")
         elif not api_key and not st.secrets.get("OPENAI_API_KEY"):
             st.warning("Please enter your OpenAI API key in the sidebar to generate live documents. Or click **Load Demo Example**.")
