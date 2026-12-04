@@ -894,6 +894,9 @@ All residual risks are Medium or Low after application of the listed controls. N
         st.success("✅ Demo example loaded and saved to history.")
 
     if generate_clicked:
+        job_title = job_title.strip() if job_title else ""
+        site_address = site_address.strip() if site_address else ""
+        job_description = job_description.strip() if job_description else ""
         if not job_title or not site_address or not job_description:
             st.error("Please fill in at least Job Title, Site Address, and Detailed Description of Works.")
         elif not api_key and not st.secrets.get("OPENAI_API_KEY"):
