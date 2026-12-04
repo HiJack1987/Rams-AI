@@ -794,13 +794,9 @@ def main():
         additional_requirements = st.text_area("Additional Client / Principal Contractor Requirements", placeholder="e.g. Must use their permit system, specific induction required...", height=60)
 
         generate_clicked = st.form_submit_button("⚡ Generate RAMS", type="primary")
-    specific_hazards = st.text_area("Known Specific Hazards or Site Constraints", placeholder="e.g. Live environment, occupied building, asbestos register, night working...", height=70)
-    additional_requirements = st.text_area("Additional Client / Principal Contractor Requirements", placeholder="e.g. Must use their permit system, specific induction required...", height=60)
 
     st.markdown("---")
-    col_btn1, col_btn2, col_btn3 = st.columns([1, 1, 1.5])
-    with col_btn1:
-        generate_clicked = st.button("⚡ Generate RAMS", type="primary", use_container_width=True)
+    col_btn2, col_btn3 = st.columns([1, 1.5])
     with col_btn2:
         demo_clicked = st.button("👁️ Load Demo Example", use_container_width=True)
     with col_btn3:
