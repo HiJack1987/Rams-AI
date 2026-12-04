@@ -694,7 +694,13 @@ def main():
                     doc = get_document(doc_id, st.session_state["user_id"])
                     if doc:
                         st.session_state["rams_content"] = doc[1]
-                        st.session_state["job_data"] = eval(doc[2]) if doc[2] else {}
+                        st.session_state["job_data"] = {}
+                        if doc[2]:
+                            try:
+                                import ast
+                                st.session_state["job_data"] = ast.literal_eval(doc[2])
+                            except Exception:
+                                st.session_state["job_data"] = {}
                         st.rerun()
         else:
             st.caption("No documents yet.")
